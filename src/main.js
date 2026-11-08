@@ -7,12 +7,12 @@ import '@fontsource-variable/inter';
 import './styles.css';
 
 import defaultCss from './default-style.css?raw';
-import { createMarkdownEditor, createCssEditor } from './editor.js';
+import { createMarkdownEditor, createCssEditor, Vim } from './editor.js';
 import { createPreview, printPdf, generatePdfBlob, documentTitle } from './render.js';
 
 const $ = (sel) => document.querySelector(sel);
 
-const STORE = { md: 'typewriter.markdown', css: 'typewriter.css', focus: 'typewriter.focus', theme: 'typewriter.theme' };
+const STORE = { md: 'typewriter.markdown', css: 'typewriter.css', focus: 'typewriter.focus', theme: 'typewriter.theme', vim: 'typewriter.vim' };
 
 const SAMPLE = `# Hello, Typewriter
 
@@ -51,6 +51,7 @@ const els = {
   styleView: $('#style-view'),
   btnNew: $('#btn-new'),
   btnFocus: $('#btn-focus'),
+  btnVim: $('#btn-vim'),
   btnTheme: $('#btn-theme'),
   btnReset: $('#btn-reset-style'),
   btnOpen: $('#btn-open'),
@@ -58,6 +59,7 @@ const els = {
   btnPdf: $('#btn-pdf'),
   fileInput: $('#file-input'),
   count: $('#status-count'),
+  vimMode: $('#status-vim'),
   saved: $('#status-saved'),
   printFrame: $('#print-frame'),
   drop: $('#drop-overlay'),
@@ -68,10 +70,13 @@ const els = {
 
 let view = 'write';
 let focusMode = localStorage.getItem(STORE.focus) === '1';
+let vimEnabled = localStorage.getItem(STORE.vim) === '1';
+const vimModes = { write: null, style: null }; // current vim mode per editor
 
 const mdEditor = createMarkdownEditor($('#md-editor'), {
   doc: localStorage.getItem(STORE.md) ?? SAMPLE,
   onChange: () => { scheduleSave(); updateCount(); markTyping(); },
+  onVimModeChange: (mode) => { vimModes.write = mode; updateVimStatus(); },
 });
 
 function getInitialCss() {
@@ -88,6 +93,7 @@ function getInitialCss() {
 const cssEditor = createCssEditor($('#css-editor'), {
   doc: getInitialCss(),
   onChange: () => { scheduleSave(); schedulePreview(); updateCount(); },
+  onVimModeChange: (mode) => { vimModes.style = mode; updateVimStatus(); },
 });
 
 const preview = createPreview($('#style-preview'));
@@ -106,6 +112,7 @@ function setView(next) {
   els.styleView.hidden = next !== 'style';
   moveIndicator();
   updateCount();
+  updateVimStatus();
   if (next === 'style') {
     schedulePreview();
     cssEditor.view.requestMeasure();
@@ -137,6 +144,30 @@ function setFocusMode(on) {
   mdEditor.setFocusMode(on);
   localStorage.setItem(STORE.focus, on ? '1' : '0');
 }
+
+/* ---------- Vim ---------- */
+
+function setVimEnabled(on) {
+  vimEnabled = on;
+  els.btnVim.setAttribute('aria-pressed', String(on));
+  mdEditor.setVimMode(on);
+  cssEditor.setVimMode(on);
+  try { localStorage.setItem(STORE.vim, on ? '1' : '0'); } catch {}
+}
+
+function updateVimStatus() {
+  const mode = vimModes[view];
+  els.vimMode.hidden = !mode;
+  if (!mode) return;
+  els.vimMode.textContent = `-- ${mode.toUpperCase()} --`;
+  els.vimMode.dataset.mode = mode.split(' ')[0];
+}
+
+// :w saves, :wq / :x save too (there's nothing to quit), :q is a no-op.
+Vim.defineEx('write', 'w', () => save());
+Vim.defineEx('wq', 'wq', () => save());
+Vim.defineEx('xit', 'x', () => save());
+Vim.defineEx('quit', 'q', () => {});
 
 /* ---------- Theme ---------- */
 
@@ -674,6 +705,11 @@ window.addEventListener('resize', moveIndicator);
 
 els.btnNew.addEventListener('click', newDocument);
 els.btnFocus.addEventListener('click', () => { setFocusMode(!focusMode); mdEditor.focus(); });
+els.btnVim.addEventListener('click', () => {
+  setVimEnabled(!vimEnabled);
+  toast(vimEnabled ? 'Vim keybindings on' : 'Vim keybindings off');
+  (view === 'style' ? cssEditor : mdEditor).focus();
+});
 els.btnTheme.addEventListener('click', cycleTheme);
 els.btnPdf.addEventListener('click', exportPdf);
 els.btnSave.addEventListener('click', () => save());
@@ -699,7 +735,9 @@ window.addEventListener('beforeunload', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  const mod = e.metaKey || e.ctrlKey;
+  // With vim on (on a Mac), leave Ctrl-<key> to vim (Ctrl-O, Ctrl-D, Ctrl-V …); app shortcuts stay on ⌘.
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const mod = vimEnabled && isMac ? e.metaKey : e.metaKey || e.ctrlKey;
   if (!mod) return;
   const k = e.key.toLowerCase();
   if (k === 'n' && !e.shiftKey && !e.altKey) { e.preventDefault(); newDocument(); }
@@ -751,6 +789,7 @@ window.addEventListener('drop', async (e) => {
 
 setView('write');
 setFocusMode(focusMode);
+setVimEnabled(vimEnabled);
 setTheme(theme);
 document.fonts.ready.then(() => { moveIndicator(); mdEditor.view.requestMeasure(); });
 

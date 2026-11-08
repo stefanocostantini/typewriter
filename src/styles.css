@@ -134,9 +134,10 @@ body {
 body[data-view="write"] .only-style,
 body[data-view="style"] .only-write { display: none; }
 
-/* Chrome fades away while typing, comes back on mouse move */
+/* Chrome fades away while typing, comes back on mouse move.
+   The vim mode indicator stays visible so you always know which mode you're in. */
 body.is-typing .topbar,
-body.is-typing .statusbar { opacity: 0; pointer-events: none; }
+body.is-typing .statusbar > :not(.vim-mode) { opacity: 0; pointer-events: none; }
 
 /* ---------- Views ---------- */
 .views { min-height: 0; position: relative; }
@@ -223,6 +224,31 @@ body.is-typing .statusbar { opacity: 0; pointer-events: none; }
 }
 .statusbar .saved { margin-left: auto; transition: color .3s; }
 .statusbar .saved.dirty { color: var(--muted); }
+.statusbar > * { transition: opacity .5s ease; }
+
+/* ---------- Vim ---------- */
+.vim-mode {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: var(--muted);
+}
+.vim-mode[data-mode="insert"]  { color: var(--accent); }
+.vim-mode[data-mode="visual"]  { color: var(--syn-selector); }
+.vim-mode[data-mode="replace"] { color: var(--syn-keyword); }
+
+/* The vim plugin's block cursor (its theme has top precedence, hence !important) */
+.cm-editor .cm-fat-cursor {
+  background: color-mix(in srgb, var(--caret) 45%, transparent) !important;
+  border-radius: 2px;
+}
+.cm-editor:not(.cm-focused) .cm-fat-cursor {
+  background: none !important;
+  outline: 1px solid var(--caret) !important;
+}
+/* The ":" command line */
+.cm-vim-panel { font-family: var(--font-mono) !important; font-size: 13px; padding: 4px 12px !important; }
+.cm-vim-panel input { color: var(--ink); font: inherit; }
 
 /* ---------- Misc ---------- */
 .print-frame {

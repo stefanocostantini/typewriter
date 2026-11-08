@@ -34,6 +34,7 @@
     <div class="actions">
       <button id="btn-new" class="btn btn-ghost only-write" title="New document (⌘N)">New</button>
       <button id="btn-focus" class="btn btn-ghost only-write" aria-pressed="false" title="Focus mode: dim everything except the current paragraph (⌘⇧F)">Focus</button>
+      <button id="btn-vim" class="btn btn-ghost hide-mobile" aria-pressed="false" title="Vim keybindings: normal, insert and visual modes (:w saves)">Vim</button>
       <button id="btn-reset-style" class="btn btn-ghost only-style" title="Restore the default PDF style">Reset style</button>
       <button id="btn-theme" class="btn btn-ghost btn-icon" title="Theme" aria-label="Theme"></button>
       <button id="btn-open" class="btn btn-ghost hide-mobile" title="Open a .md or .css file (⌘O)">Open</button>
@@ -64,6 +65,7 @@
   </main>
 
   <footer class="statusbar" id="statusbar">
+    <span id="status-vim" class="vim-mode" hidden></span>
     <span id="status-count"></span>
     <span id="status-saved" class="saved">Saved locally</span>
   </footer>
