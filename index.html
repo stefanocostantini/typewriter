@@ -54,7 +54,13 @@
 
     <section id="style-view" class="view view-style" aria-label="PDF style editor" hidden>
       <div class="style-pane style-pane-code">
-        <div class="pane-label">Stylesheet · applies to the exported PDF</div>
+        <div class="pane-label">
+          <span>Stylesheet · applies to the exported PDF</span>
+          <div class="style-tabs" role="tablist" aria-label="PDF style preset">
+            <button class="style-tab is-active" type="button" role="tab" aria-selected="true" data-style="document">Document</button>
+            <button class="style-tab" type="button" role="tab" aria-selected="false" data-style="letter">Letter</button>
+          </div>
+        </div>
         <div id="css-editor" class="css-editor"></div>
       </div>
       <div class="style-pane style-pane-preview">

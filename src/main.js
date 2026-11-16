@@ -7,12 +7,26 @@ import '@fontsource-variable/inter';
 import './styles.css';
 
 import defaultCss from './default-style.css?raw';
+import letterCss from './letter-style.css?raw';
 import { createMarkdownEditor, createCssEditor, Vim } from './editor.js';
 import { createPreview, printPdf, generatePdfBlob, documentTitle } from './render.js';
 
 const $ = (sel) => document.querySelector(sel);
 
-const STORE = { md: 'typewriter.markdown', css: 'typewriter.css', focus: 'typewriter.focus', theme: 'typewriter.theme', vim: 'typewriter.vim' };
+const STORE = {
+  md: 'typewriter.markdown',
+  css: 'typewriter.css',
+  cssLetter: 'typewriter.css.letter',
+  style: 'typewriter.style',
+  focus: 'typewriter.focus',
+  theme: 'typewriter.theme',
+  vim: 'typewriter.vim',
+};
+
+const STYLE_PRESETS = {
+  document: { label: 'Document', storageKey: STORE.css, defaultCss },
+  letter: { label: 'Letter', storageKey: STORE.cssLetter, defaultCss: letterCss },
+};
 
 const SAMPLE = `# Hello, Typewriter
 
@@ -47,6 +61,7 @@ Read more about GFM at https://github.github.com/gfm/
 const els = {
   segs: [...document.querySelectorAll('.seg')],
   indicator: $('.seg-indicator'),
+  styleTabs: [...document.querySelectorAll('.style-tab')],
   writeView: $('#write-view'),
   styleView: $('#style-view'),
   btnNew: $('#btn-new'),
@@ -80,20 +95,35 @@ const mdEditor = createMarkdownEditor($('#md-editor'), {
   onVimModeChange: (mode) => { vimModes.write = mode; updateVimStatus(); },
 });
 
-function getInitialCss() {
-  const saved = localStorage.getItem(STORE.css);
-  if (!saved) return defaultCss;
+function getInitialCss(presetKey) {
+  const preset = STYLE_PRESETS[presetKey];
+  const saved = localStorage.getItem(preset.storageKey);
+  if (!saved) return preset.defaultCss;
   if (saved.includes('margin: 22mm 20mm 24mm;')) {
     const updated = saved.replace('margin: 22mm 20mm 24mm;', 'margin: 0;');
-    try { localStorage.setItem(STORE.css, updated); } catch {}
+    try { localStorage.setItem(preset.storageKey, updated); } catch {}
     return updated;
   }
   return saved;
 }
 
+let activeStyle = STYLE_PRESETS[localStorage.getItem(STORE.style)] ? localStorage.getItem(STORE.style) : 'document';
+const styles = {
+  document: getInitialCss('document'),
+  letter: getInitialCss('letter'),
+};
+let isSwitchingStyle = false;
+
 const cssEditor = createCssEditor($('#css-editor'), {
-  doc: getInitialCss(),
-  onChange: () => { scheduleSave(); schedulePreview(); updateCount(); },
+  doc: styles[activeStyle],
+  onChange: () => {
+    styles[activeStyle] = cssEditor.getValue();
+    if (!isSwitchingStyle) {
+      scheduleSave();
+      schedulePreview();
+      updateCount();
+    }
+  },
   onVimModeChange: (mode) => { vimModes.style = mode; updateVimStatus(); },
 });
 
@@ -137,6 +167,28 @@ function schedulePreview() {
   previewRaf = requestAnimationFrame(() =>
     preview.update({ css: cssEditor.getValue(), markdown: mdEditor.getValue() })
   );
+}
+
+function setStylePreset(next) {
+  if (!STYLE_PRESETS[next]) return;
+  styles[activeStyle] = cssEditor.getValue();
+  try {
+    localStorage.setItem(STYLE_PRESETS[activeStyle].storageKey, styles[activeStyle]);
+    localStorage.setItem(STORE.style, next);
+  } catch {}
+  activeStyle = next;
+  els.styleTabs.forEach((tab) => {
+    const on = tab.dataset.style === next;
+    tab.classList.toggle('is-active', on);
+    tab.setAttribute('aria-selected', String(on));
+  });
+  if (cssEditor.getValue() !== styles[next]) {
+    isSwitchingStyle = true;
+    cssEditor.setValue(styles[next]);
+    isSwitchingStyle = false;
+  }
+  schedulePreview();
+  updateCount();
 }
 
 function setFocusMode(on, { persist = true } = {}) {
@@ -321,12 +373,14 @@ function scheduleSave() {
 async function performAutoSave() {
   document.body.classList.remove('is-typing');
   const mdText = mdEditor.getValue();
-  const cssText = cssEditor.getValue();
+  styles[activeStyle] = cssEditor.getValue();
 
   // 1. Always keep browser storage (localStorage) in sync as a fallback
   try {
     localStorage.setItem(STORE.md, mdText);
-    localStorage.setItem(STORE.css, cssText);
+    localStorage.setItem(STORE.css, styles.document);
+    localStorage.setItem(STORE.cssLetter, styles.letter);
+    localStorage.setItem(STORE.style, activeStyle);
   } catch (err) {
     console.warn('localStorage save failed', err);
   }
@@ -438,10 +492,16 @@ async function save(options = {}) {
 
   if (view === 'style') {
     const cssText = cssEditor.getValue();
+    styles[activeStyle] = cssText;
+    try {
+      localStorage.setItem(STYLE_PRESETS[activeStyle].storageKey, cssText);
+      localStorage.setItem(STORE.style, activeStyle);
+    } catch {}
+    const filename = `typewriter-${activeStyle}.css`;
     if ('showSaveFilePicker' in window) {
       try {
         const handle = await window.showSaveFilePicker({
-          suggestedName: 'typewriter-style.css',
+          suggestedName: filename,
           types: [{
             description: 'CSS Stylesheet',
             accept: { 'text/css': ['.css'] },
@@ -456,7 +516,7 @@ async function save(options = {}) {
         if (err.name === 'AbortError') return;
       }
     }
-    await download('typewriter-style.css', cssText, 'text/css');
+    await download(filename, cssText, 'text/css');
     toast('Saved style');
     return;
   }
@@ -707,6 +767,7 @@ function toast(msg, { action = null, duration = action ? 15000 : 2600 } = {}) {
 /* ---------- Wiring ---------- */
 
 els.segs.forEach((s) => s.addEventListener('click', () => setView(s.dataset.view)));
+els.styleTabs.forEach((tab) => tab.addEventListener('click', () => setStylePreset(tab.dataset.style)));
 window.addEventListener('resize', moveIndicator);
 compactViewport.addEventListener('change', () => {
   setFocusMode(focusMode, { persist: false });
@@ -727,9 +788,12 @@ els.btnSave.addEventListener('click', () => save());
 els.btnOpen.addEventListener('click', openFile);
 els.fileInput.addEventListener('change', () => { loadFromFileInput(els.fileInput.files[0]); els.fileInput.value = ''; });
 els.btnReset.addEventListener('click', () => {
-  if (!confirm('Replace your stylesheet with the default one?')) return;
-  cssEditor.setValue(defaultCss);
-  toast('Default style restored');
+  const preset = STYLE_PRESETS[activeStyle];
+  if (!confirm(`Replace the ${preset.label} stylesheet with its default?`)) return;
+  styles[activeStyle] = preset.defaultCss;
+  cssEditor.setValue(styles[activeStyle]);
+  try { localStorage.setItem(preset.storageKey, styles[activeStyle]); } catch {}
+  toast(`${preset.label} style restored`);
 });
 
 // Click statusbar indicator to save/sync
@@ -802,6 +866,7 @@ window.addEventListener('drop', async (e) => {
 /* ---------- Boot ---------- */
 
 setView('write');
+setStylePreset(activeStyle);
 setFocusMode(focusMode);
 setVimEnabled(vimEnabled);
 setTheme(theme);
