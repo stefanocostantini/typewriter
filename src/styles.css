@@ -90,6 +90,7 @@ body {
   font: 500 12.5px var(--font-ui);
   padding: 5px 14px;
   border-radius: 999px;
+  white-space: nowrap;
   cursor: pointer;
   transition: color .2s;
 }
@@ -306,11 +307,20 @@ body.is-typing .statusbar > :not(.vim-mode) { opacity: 0; pointer-events: none; 
 .toast-action:hover { filter: brightness(1.08); }
 .toast-action:active { transform: scale(.96); }
 
-/* ---------- Small screens ---------- */
+/* ---------- Compact & small screens ---------- */
+@media (max-width: 760px), (max-width: 1024px) and (orientation: portrait), (max-height: 500px) {
+  .hide-compact { display: none; }
+  .cm-line.cm-hang { text-indent: 0; }
+}
+
 @media (max-width: 760px) {
   :root { --write-size: 16px; }
+  .topbar { gap: 6px; padding-inline: 10px; }
+  .brand { flex: 0 0 auto; }
   .brand h1, .hide-mobile { display: none; }
-  .cm-line.cm-hang { text-indent: 0; }
+  .seg { padding: 5px 9px; font-size: 12px; }
+  .btn { padding: 6px 8px; font-size: 12px; }
+  .btn-icon { padding: 6px; }
   .view-style { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
   .style-pane-code { border-right: 0; border-bottom: 1px solid var(--line); }
 }

@@ -69,6 +69,7 @@ const els = {
 /* ---------- State ---------- */
 
 let view = 'write';
+const compactViewport = window.matchMedia('(max-width: 760px), (max-width: 1024px) and (orientation: portrait), (max-height: 500px)');
 let focusMode = localStorage.getItem(STORE.focus) === '1';
 let vimEnabled = localStorage.getItem(STORE.vim) === '1';
 const vimModes = { write: null, style: null }; // current vim mode per editor
@@ -138,21 +139,26 @@ function schedulePreview() {
   );
 }
 
-function setFocusMode(on) {
+function setFocusMode(on, { persist = true } = {}) {
   focusMode = on;
   els.btnFocus.setAttribute('aria-pressed', String(on));
-  mdEditor.setFocusMode(on);
-  localStorage.setItem(STORE.focus, on ? '1' : '0');
+  mdEditor.setFocusMode(on && !compactViewport.matches);
+  if (persist) {
+    try { localStorage.setItem(STORE.focus, on ? '1' : '0'); } catch {}
+  }
 }
 
 /* ---------- Vim ---------- */
 
-function setVimEnabled(on) {
+function setVimEnabled(on, { persist = true } = {}) {
   vimEnabled = on;
   els.btnVim.setAttribute('aria-pressed', String(on));
-  mdEditor.setVimMode(on);
-  cssEditor.setVimMode(on);
-  try { localStorage.setItem(STORE.vim, on ? '1' : '0'); } catch {}
+  const active = on && !compactViewport.matches;
+  mdEditor.setVimMode(active);
+  cssEditor.setVimMode(active);
+  if (persist) {
+    try { localStorage.setItem(STORE.vim, on ? '1' : '0'); } catch {}
+  }
 }
 
 function updateVimStatus() {
@@ -702,6 +708,11 @@ function toast(msg, { action = null, duration = action ? 15000 : 2600 } = {}) {
 
 els.segs.forEach((s) => s.addEventListener('click', () => setView(s.dataset.view)));
 window.addEventListener('resize', moveIndicator);
+compactViewport.addEventListener('change', () => {
+  setFocusMode(focusMode, { persist: false });
+  setVimEnabled(vimEnabled, { persist: false });
+  moveIndicator();
+});
 
 els.btnNew.addEventListener('click', newDocument);
 els.btnFocus.addEventListener('click', () => { setFocusMode(!focusMode); mdEditor.focus(); });
@@ -737,7 +748,7 @@ window.addEventListener('beforeunload', (e) => {
 document.addEventListener('keydown', (e) => {
   // With vim on (on a Mac), leave Ctrl-<key> to vim (Ctrl-O, Ctrl-D, Ctrl-V …); app shortcuts stay on ⌘.
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-  const mod = vimEnabled && isMac ? e.metaKey : e.metaKey || e.ctrlKey;
+  const mod = (vimEnabled && !compactViewport.matches) && isMac ? e.metaKey : e.metaKey || e.ctrlKey;
   if (!mod) return;
   const k = e.key.toLowerCase();
   if (k === 'n' && !e.shiftKey && !e.altKey) { e.preventDefault(); newDocument(); }
@@ -751,7 +762,10 @@ document.addEventListener('keydown', (e) => {
     }
   }
   else if (k === 'o') { e.preventDefault(); openFile(); }
-  else if (k === 'f' && e.shiftKey) { e.preventDefault(); setFocusMode(!focusMode); }
+  else if (k === 'f' && e.shiftKey) {
+    e.preventDefault();
+    if (!compactViewport.matches) setFocusMode(!focusMode);
+  }
   else if (k === '1') { e.preventDefault(); setView('write'); }
   else if (k === '2') { e.preventDefault(); setView('style'); }
 });
