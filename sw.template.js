@@ -1,4 +1,4 @@
-// Typewriter service worker (generated into dist/sw.js at build time).
+// typewriter service worker (generated into dist/sw.js at build time).
 const CACHE = 'typewriter-__VERSION__';
 const PRECACHE = __PRECACHE__;
 

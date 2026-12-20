@@ -11,34 +11,6 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { css } from '@codemirror/lang-css';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { tags as t } from '@lezer/highlight';
-import { vim, getCM, Vim } from '@replit/codemirror-vim';
-
-export { Vim };
-
-/* ------------------------------------------------------------------
-   Vim keybindings (normal / insert / visual modes, plus : commands).
-   Each editor gets a compartment so vim can be switched on and off at
-   runtime. `onModeChange` receives 'normal' | 'insert' | 'visual' |
-   'visual line' | 'visual block' | 'replace' | null (vim off).
-   ------------------------------------------------------------------ */
-function createVimSupport(getView, onModeChange = () => {}) {
-  const compartment = new Compartment();
-  return {
-    // Must come before the other keymaps so vim sees keys first.
-    extension: compartment.of([]),
-    set(on) {
-      const view = getView();
-      view.dispatch({ effects: compartment.reconfigure(on ? vim({ status: false }) : []) });
-      if (!on) return onModeChange(null);
-      const cm = getCM(view);
-      cm?.on('vim-mode-change', (e) => {
-        const sub = e.subMode === 'linewise' ? ' line' : e.subMode === 'blockwise' ? ' block' : '';
-        onModeChange(e.mode + sub);
-      });
-      onModeChange('normal');
-    },
-  };
-}
 
 /* ------------------------------------------------------------------
    Markdown token styling. Classes are styled in styles.css (.md-*),
@@ -247,16 +219,14 @@ const baseTheme = EditorView.theme({
 /* ------------------------------------------------------------------
    Public API
    ------------------------------------------------------------------ */
-export function createMarkdownEditor(parent, { doc, onChange, onVimModeChange }) {
+export function createMarkdownEditor(parent, { doc, onChange }) {
   const focusCompartment = new Compartment();
-  const vimSupport = createVimSupport(() => view, onVimModeChange);
 
   const view = new EditorView({
     parent,
     state: EditorState.create({
       doc,
       extensions: [
-        vimSupport.extension,
         history(),
         drawSelection(),
         EditorView.lineWrapping,
@@ -293,7 +263,6 @@ export function createMarkdownEditor(parent, { doc, onChange, onVimModeChange })
       view.dispatch({ effects: focusCompartment.reconfigure(on ? [focusDim, typewriterScroll] : []) });
       if (on) view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: 'center' }) });
     },
-    setVimMode: (on) => vimSupport.set(on),
     focus: () => view.focus(),
   };
 }
@@ -309,15 +278,12 @@ const cssHighlight = HighlightStyle.define([
   { tag: [t.punctuation, t.bracket, t.separator], color: 'var(--faint)' },
 ]);
 
-export function createCssEditor(parent, { doc, onChange, onVimModeChange }) {
-  const vimSupport = createVimSupport(() => view, onVimModeChange);
-
+export function createCssEditor(parent, { doc, onChange }) {
   const view = new EditorView({
     parent,
     state: EditorState.create({
       doc,
       extensions: [
-        vimSupport.extension,
         history(),
         drawSelection(),
         EditorView.lineWrapping,
@@ -340,7 +306,6 @@ export function createCssEditor(parent, { doc, onChange, onVimModeChange }) {
     setValue(text) {
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
     },
-    setVimMode: (on) => vimSupport.set(on),
     focus: () => view.focus(),
   };
 }
