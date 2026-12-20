@@ -17,12 +17,31 @@
   --accent: #6c4cf5;
   --rule: #e4e4ea;
   --code-bg: #f5f5f8;
+
+  --body-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --body-size: 11pt;
+  --body-leading: 1.6;
+
+  --heading-font: "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --heading-size: 23pt;
+  --heading-leading: 1.25;
+
+  --quote-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --quote-size: 11pt;
+  --quote-leading: 1.6;
+
+  --code-font: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  --code-size: 9.5pt;
+  --code-leading: 1.5;
+
+  --margin-y: 22mm;
+  --margin-x: 20mm;
 }
 
 .doc {
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  font-size: 11pt;
-  line-height: 1.6;
+  font-family: var(--body-font);
+  font-size: var(--body-size);
+  line-height: var(--body-leading);
   color: var(--ink);
   hyphens: auto;
   text-rendering: optimizeLegibility;
@@ -36,15 +55,15 @@
 .doc h4,
 .doc h5,
 .doc h6 {
-  font-family: "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  line-height: 1.25;
+  font-family: var(--heading-font);
+  line-height: var(--heading-leading);
   margin: 1.6em 0 0.5em;
   break-after: avoid;
   color: #111;
 }
 
 .doc h1 {
-  font-size: 2.1em;
+  font-size: var(--heading-size);
   font-weight: 700;
   letter-spacing: -0.02em;
   margin-top: 0;
@@ -53,19 +72,19 @@
 }
 
 .doc h2 {
-  font-size: 1.45em;
+  font-size: calc(var(--heading-size) * 0.7);
   font-weight: 600;
 }
 
 .doc h3 {
-  font-size: 1.15em;
+  font-size: calc(var(--heading-size) * 0.56);
   font-weight: 600;
 }
 
 .doc h4,
 .doc h5,
 .doc h6 {
-  font-size: 1em;
+  font-size: calc(var(--heading-size) * 0.48);
   font-weight: 600;
   color: var(--muted);
 }
@@ -130,6 +149,9 @@
   padding: 0.2em 1.1em;
   border-left: 3px solid var(--accent);
   color: #44464f;
+  font-family: var(--quote-font);
+  font-size: var(--quote-size);
+  line-height: var(--quote-leading);
   font-style: italic;
   break-inside: avoid;
 }
@@ -137,8 +159,8 @@
 /* ---------- Code ---------- */
 .doc code,
 .doc pre {
-  font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-  font-size: 0.86em;
+  font-family: var(--code-font);
+  font-size: var(--code-size);
 }
 
 .doc :not(pre)>code {
@@ -152,7 +174,7 @@
   border: 1px solid var(--rule);
   border-radius: 6px;
   padding: 0.9em 1.1em;
-  line-height: 1.5;
+  line-height: var(--code-leading);
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-word;
@@ -176,7 +198,7 @@
 }
 
 .doc th {
-  font-family: "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-family: var(--heading-font);
   font-weight: 600;
   border-bottom: 2px solid var(--ink);
 }
@@ -195,7 +217,7 @@
 /* ---------- Print-only tweaks ---------- */
 @media print {
   body {
-    padding: 22mm 20mm 24mm;
+    padding: var(--margin-y) var(--margin-x);
     /* Page margins for the printed PDF */
   }
 
