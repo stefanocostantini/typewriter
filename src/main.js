@@ -1,4 +1,4 @@
-// Typewriter — single-window Markdown writing app with PDF export.
+// typewriter — single-window Markdown writing app with PDF export.
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/400-italic.css';
 import '@fontsource/ibm-plex-mono/700.css';
@@ -7,30 +7,23 @@ import '@fontsource-variable/inter';
 import './styles.css';
 
 import defaultCss from './default-style.css?raw';
-import letterCss from './letter-style.css?raw';
-import { createMarkdownEditor, createCssEditor, Vim } from './editor.js';
+import { createMarkdownEditor, createCssEditor } from './editor.js';
 import { createPreview, printPdf, generatePdfBlob, documentTitle } from './render.js';
+import { createStyleControls } from './style-controls.js';
 
 const $ = (sel) => document.querySelector(sel);
 
 const STORE = {
   md: 'typewriter.markdown',
   css: 'typewriter.css',
-  cssLetter: 'typewriter.css.letter',
-  style: 'typewriter.style',
+  advancedCss: 'typewriter.advancedCss',
   focus: 'typewriter.focus',
   theme: 'typewriter.theme',
-  vim: 'typewriter.vim',
 };
 
-const STYLE_PRESETS = {
-  document: { label: 'Document', storageKey: STORE.css, defaultCss },
-  letter: { label: 'Letter', storageKey: STORE.cssLetter, defaultCss: letterCss },
-};
+const SAMPLE = `# Hello, typewriter
 
-const SAMPLE = `# Hello, Typewriter
-
-This is a *single-window* writing space. The Markdown stays right where you type it, styled as you go: **bold** is bold, _italic_ is italic, \`code\` looks like code and ~~mistakes~~ get struck through.
+This is a * single - window * writing space.The Markdown stays right where you type it, styled as you go: ** bold ** is bold, _italic_ is italic, \`code\` looks like code and ~~mistakes~~ get struck through.
 
 ## Things to try
 
@@ -61,12 +54,14 @@ Read more about GFM at https://github.github.com/gfm/
 const els = {
   segs: [...document.querySelectorAll('.seg')],
   indicator: $('.seg-indicator'),
-  styleTabs: [...document.querySelectorAll('.style-tab')],
   writeView: $('#write-view'),
   styleView: $('#style-view'),
+  stylePaneTitle: $('#style-pane-title'),
+  btnCssMode: $('#btn-css-mode'),
+  styleControls: $('#style-controls'),
+  cssEditorEl: $('#css-editor'),
   btnNew: $('#btn-new'),
   btnFocus: $('#btn-focus'),
-  btnVim: $('#btn-vim'),
   btnTheme: $('#btn-theme'),
   btnReset: $('#btn-reset-style'),
   btnOpen: $('#btn-open'),
@@ -74,7 +69,6 @@ const els = {
   btnPdf: $('#btn-pdf'),
   fileInput: $('#file-input'),
   count: $('#status-count'),
-  vimMode: $('#status-vim'),
   saved: $('#status-saved'),
   printFrame: $('#print-frame'),
   drop: $('#drop-overlay'),
@@ -86,45 +80,32 @@ const els = {
 let view = 'write';
 const compactViewport = window.matchMedia('(max-width: 760px), (max-width: 1024px) and (orientation: portrait), (max-height: 500px)');
 let focusMode = localStorage.getItem(STORE.focus) === '1';
-let vimEnabled = localStorage.getItem(STORE.vim) === '1';
-const vimModes = { write: null, style: null }; // current vim mode per editor
+let advancedCss = localStorage.getItem(STORE.advancedCss) === '1';
 
 const mdEditor = createMarkdownEditor($('#md-editor'), {
   doc: localStorage.getItem(STORE.md) ?? SAMPLE,
   onChange: () => { scheduleSave(); updateCount(); markTyping(); },
-  onVimModeChange: (mode) => { vimModes.write = mode; updateVimStatus(); },
 });
 
-function getInitialCss(presetKey) {
-  const preset = STYLE_PRESETS[presetKey];
-  const saved = localStorage.getItem(preset.storageKey);
-  if (!saved) return preset.defaultCss;
+function getInitialCss() {
+  const saved = localStorage.getItem(STORE.css);
+  if (!saved) return defaultCss;
   if (saved.includes('margin: 22mm 20mm 24mm;')) {
     const updated = saved.replace('margin: 22mm 20mm 24mm;', 'margin: 0;');
-    try { localStorage.setItem(preset.storageKey, updated); } catch {}
+    try { localStorage.setItem(STORE.css, updated); } catch { }
     return updated;
   }
   return saved;
 }
 
-let activeStyle = STYLE_PRESETS[localStorage.getItem(STORE.style)] ? localStorage.getItem(STORE.style) : 'document';
-const styles = {
-  document: getInitialCss('document'),
-  letter: getInitialCss('letter'),
-};
-let isSwitchingStyle = false;
-
 const cssEditor = createCssEditor($('#css-editor'), {
-  doc: styles[activeStyle],
-  onChange: () => {
-    styles[activeStyle] = cssEditor.getValue();
-    if (!isSwitchingStyle) {
-      scheduleSave();
-      schedulePreview();
-      updateCount();
-    }
-  },
-  onVimModeChange: (mode) => { vimModes.style = mode; updateVimStatus(); },
+  doc: getInitialCss(),
+  onChange: () => { scheduleSave(); schedulePreview(); updateCount(); },
+});
+
+const styleControls = createStyleControls(els.styleControls, {
+  getCss: () => cssEditor.getValue(),
+  onCssChange: (nextCss) => { cssEditor.setValue(nextCss); },
 });
 
 const preview = createPreview($('#style-preview'));
@@ -143,14 +124,37 @@ function setView(next) {
   els.styleView.hidden = next !== 'style';
   moveIndicator();
   updateCount();
-  updateVimStatus();
   if (next === 'style') {
     schedulePreview();
-    cssEditor.view.requestMeasure();
-    cssEditor.focus();
+    if (advancedCss) {
+      cssEditor.view.requestMeasure();
+      cssEditor.focus();
+    } else {
+      styleControls.syncFromCss(cssEditor.getValue());
+    }
   } else {
     mdEditor.view.requestMeasure();
     mdEditor.focus();
+  }
+}
+
+function setAdvancedCss(on, { persist = true } = {}) {
+  advancedCss = on;
+  els.btnCssMode.setAttribute('aria-pressed', String(on));
+  els.stylePaneTitle.textContent = on
+    ? 'Stylesheet · applies to the exported PDF'
+    : 'Format · applies to the exported PDF';
+  els.styleControls.hidden = on;
+  els.cssEditorEl.hidden = !on;
+  if (on) {
+    cssEditor.view.requestMeasure();
+    if (view === 'style') cssEditor.focus();
+  } else {
+    styleControls.syncFromCss(cssEditor.getValue());
+  }
+  updateCount();
+  if (persist) {
+    try { localStorage.setItem(STORE.advancedCss, on ? '1' : '0'); } catch { }
   }
 }
 
@@ -169,63 +173,14 @@ function schedulePreview() {
   );
 }
 
-function setStylePreset(next) {
-  if (!STYLE_PRESETS[next]) return;
-  styles[activeStyle] = cssEditor.getValue();
-  try {
-    localStorage.setItem(STYLE_PRESETS[activeStyle].storageKey, styles[activeStyle]);
-    localStorage.setItem(STORE.style, next);
-  } catch {}
-  activeStyle = next;
-  els.styleTabs.forEach((tab) => {
-    const on = tab.dataset.style === next;
-    tab.classList.toggle('is-active', on);
-    tab.setAttribute('aria-selected', String(on));
-  });
-  if (cssEditor.getValue() !== styles[next]) {
-    isSwitchingStyle = true;
-    cssEditor.setValue(styles[next]);
-    isSwitchingStyle = false;
-  }
-  schedulePreview();
-  updateCount();
-}
-
 function setFocusMode(on, { persist = true } = {}) {
   focusMode = on;
   els.btnFocus.setAttribute('aria-pressed', String(on));
   mdEditor.setFocusMode(on && !compactViewport.matches);
   if (persist) {
-    try { localStorage.setItem(STORE.focus, on ? '1' : '0'); } catch {}
+    try { localStorage.setItem(STORE.focus, on ? '1' : '0'); } catch { }
   }
 }
-
-/* ---------- Vim ---------- */
-
-function setVimEnabled(on, { persist = true } = {}) {
-  vimEnabled = on;
-  els.btnVim.setAttribute('aria-pressed', String(on));
-  const active = on && !compactViewport.matches;
-  mdEditor.setVimMode(active);
-  cssEditor.setVimMode(active);
-  if (persist) {
-    try { localStorage.setItem(STORE.vim, on ? '1' : '0'); } catch {}
-  }
-}
-
-function updateVimStatus() {
-  const mode = vimModes[view];
-  els.vimMode.hidden = !mode;
-  if (!mode) return;
-  els.vimMode.textContent = `-- ${mode.toUpperCase()} --`;
-  els.vimMode.dataset.mode = mode.split(' ')[0];
-}
-
-// :w saves, :wq / :x save too (there's nothing to quit), :q is a no-op.
-Vim.defineEx('write', 'w', () => save());
-Vim.defineEx('wq', 'wq', () => save());
-Vim.defineEx('xit', 'x', () => save());
-Vim.defineEx('quit', 'q', () => {});
 
 /* ---------- Theme ---------- */
 
@@ -267,7 +222,7 @@ function setTheme(next) {
   try {
     if (next === 'system') localStorage.removeItem(STORE.theme);
     else localStorage.setItem(STORE.theme, next);
-  } catch {}
+  } catch { }
 }
 
 function cycleTheme() {
@@ -283,7 +238,9 @@ function updateCount() {
     const words = text ? text.split(/\s+/).length : 0;
     els.count.textContent = `${words.toLocaleString()} words · ${Math.max(1, Math.round(words / 230))} min read`;
   } else {
-    els.count.textContent = `${cssEditor.view.state.doc.lines} lines of CSS`;
+    els.count.textContent = advancedCss
+      ? `${cssEditor.view.state.doc.lines} lines of CSS`
+      : styleControls.getSummary();
   }
 }
 
@@ -373,14 +330,12 @@ function scheduleSave() {
 async function performAutoSave() {
   document.body.classList.remove('is-typing');
   const mdText = mdEditor.getValue();
-  styles[activeStyle] = cssEditor.getValue();
+  const cssText = cssEditor.getValue();
 
   // 1. Always keep browser storage (localStorage) in sync as a fallback
   try {
     localStorage.setItem(STORE.md, mdText);
-    localStorage.setItem(STORE.css, styles.document);
-    localStorage.setItem(STORE.cssLetter, styles.letter);
-    localStorage.setItem(STORE.style, activeStyle);
+    localStorage.setItem(STORE.css, cssText);
   } catch (err) {
     console.warn('localStorage save failed', err);
   }
@@ -479,7 +434,7 @@ async function newDocument() {
   isDirty = false;
   try {
     localStorage.setItem(STORE.md, '');
-  } catch {}
+  } catch { }
   updateCount();
   els.saved.textContent = 'New document';
   els.saved.classList.remove('dirty');
@@ -492,16 +447,11 @@ async function save(options = {}) {
 
   if (view === 'style') {
     const cssText = cssEditor.getValue();
-    styles[activeStyle] = cssText;
-    try {
-      localStorage.setItem(STYLE_PRESETS[activeStyle].storageKey, cssText);
-      localStorage.setItem(STORE.style, activeStyle);
-    } catch {}
-    const filename = `typewriter-${activeStyle}.css`;
+    try { localStorage.setItem(STORE.css, cssText); } catch { }
     if ('showSaveFilePicker' in window) {
       try {
         const handle = await window.showSaveFilePicker({
-          suggestedName: filename,
+          suggestedName: 'typewriter-style.css',
           types: [{
             description: 'CSS Stylesheet',
             accept: { 'text/css': ['.css'] },
@@ -516,7 +466,7 @@ async function save(options = {}) {
         if (err.name === 'AbortError') return;
       }
     }
-    await download(filename, cssText, 'text/css');
+    await download('typewriter-style.css', cssText, 'text/css');
     toast('Saved style');
     return;
   }
@@ -588,6 +538,7 @@ async function loadFromHandle(handle) {
 
     if (isCss) {
       cssEditor.setValue(text);
+      styleControls.syncFromCss(text);
       setView('style');
       toast(`Opened ${file.name}`);
       els.saved.textContent = `Loaded ${file.name} (style)`;
@@ -649,6 +600,7 @@ async function loadFromFileInput(file) {
   const isCss = /\.css$/i.test(file.name) || file.type === 'text/css';
   if (isCss) {
     cssEditor.setValue(text);
+    styleControls.syncFromCss(text);
     setView('style');
   } else {
     if (isDirty && mdEditor.getValue().trim().length > 0) {
@@ -767,33 +719,27 @@ function toast(msg, { action = null, duration = action ? 15000 : 2600 } = {}) {
 /* ---------- Wiring ---------- */
 
 els.segs.forEach((s) => s.addEventListener('click', () => setView(s.dataset.view)));
-els.styleTabs.forEach((tab) => tab.addEventListener('click', () => setStylePreset(tab.dataset.style)));
 window.addEventListener('resize', moveIndicator);
 compactViewport.addEventListener('change', () => {
   setFocusMode(focusMode, { persist: false });
-  setVimEnabled(vimEnabled, { persist: false });
   moveIndicator();
 });
 
 els.btnNew.addEventListener('click', newDocument);
 els.btnFocus.addEventListener('click', () => { setFocusMode(!focusMode); mdEditor.focus(); });
-els.btnVim.addEventListener('click', () => {
-  setVimEnabled(!vimEnabled);
-  toast(vimEnabled ? 'Vim keybindings on' : 'Vim keybindings off');
-  (view === 'style' ? cssEditor : mdEditor).focus();
-});
+els.btnCssMode.addEventListener('click', () => { setAdvancedCss(!advancedCss); });
 els.btnTheme.addEventListener('click', cycleTheme);
 els.btnPdf.addEventListener('click', exportPdf);
 els.btnSave.addEventListener('click', () => save());
 els.btnOpen.addEventListener('click', openFile);
 els.fileInput.addEventListener('change', () => { loadFromFileInput(els.fileInput.files[0]); els.fileInput.value = ''; });
 els.btnReset.addEventListener('click', () => {
-  const preset = STYLE_PRESETS[activeStyle];
-  if (!confirm(`Replace the ${preset.label} stylesheet with its default?`)) return;
-  styles[activeStyle] = preset.defaultCss;
-  cssEditor.setValue(styles[activeStyle]);
-  try { localStorage.setItem(preset.storageKey, styles[activeStyle]); } catch {}
-  toast(`${preset.label} style restored`);
+  if (!confirm('Replace your stylesheet with the default one?')) return;
+  cssEditor.setValue(defaultCss);
+  styleControls.syncFromCss(defaultCss);
+  updateCount();
+  try { localStorage.setItem(STORE.css, defaultCss); } catch { }
+  toast('Default style restored');
 });
 
 // Click statusbar indicator to save/sync
@@ -810,9 +756,7 @@ window.addEventListener('beforeunload', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  // With vim on (on a Mac), leave Ctrl-<key> to vim (Ctrl-O, Ctrl-D, Ctrl-V …); app shortcuts stay on ⌘.
-  const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-  const mod = (vimEnabled && !compactViewport.matches) && isMac ? e.metaKey : e.metaKey || e.ctrlKey;
+  const mod = e.metaKey || e.ctrlKey;
   if (!mod) return;
   const k = e.key.toLowerCase();
   if (k === 'n' && !e.shiftKey && !e.altKey) { e.preventDefault(); newDocument(); }
@@ -866,9 +810,8 @@ window.addEventListener('drop', async (e) => {
 /* ---------- Boot ---------- */
 
 setView('write');
-setStylePreset(activeStyle);
+setAdvancedCss(advancedCss, { persist: false });
 setFocusMode(focusMode);
-setVimEnabled(vimEnabled);
 setTheme(theme);
 document.fonts.ready.then(() => { moveIndicator(); mdEditor.view.requestMeasure(); });
 

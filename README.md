@@ -1,4 +1,4 @@
-# Typewriter ✍️
+# typewriter ✍️
 
 A distraction-free, single-window Markdown writing PWA with live inline styling (iA Writer style) and custom CSS-driven PDF export.
 
@@ -35,7 +35,7 @@ Because [`vite.config.js`](./vite.config.js) uses relative paths (`base: './'`),
 
 ### Adding to an Existing GitHub Pages Site / Repository (Subfolder)
 
-If you already have a GitHub Pages website (such as `username.github.io` or a custom domain) and want Typewriter to live in a `/typewriter/` subfolder (e.g. `https://yourdomain.com/typewriter/`):
+If you already have a GitHub Pages website (such as `username.github.io` or a custom domain) and want typewriter to live in a `/typewriter/` subfolder (e.g. `https://yourdomain.com/typewriter/`):
 
 1. **Build the production bundle** in this repository:
    ```bash
@@ -51,7 +51,7 @@ If you already have a GitHub Pages website (such as `username.github.io` or a cu
    ```bash
    cd /path/to/existing-site-repo
    git add typewriter
-   git commit -m "Add Typewriter app to /typewriter"
+   git commit -m "Add typewriter app to /typewriter"
    git push
    ```
 
@@ -85,7 +85,7 @@ npx gh-pages -d dist
 Then in GitHub **Settings** → **Pages**, select **Deploy from a branch** and choose the `gh-pages` branch.
 
 > [!TIP]
-> Because GitHub Pages is served over HTTPS, the Service Worker activates automatically. You can install Typewriter as an offline PWA on any desktop (Chrome/Safari) or mobile device (iOS/Android).
+> Because GitHub Pages is served over HTTPS, the Service Worker activates automatically. You can install typewriter as an offline PWA on any desktop (Chrome/Safari) or mobile device (iOS/Android).
 
 
 ## Keyboard Shortcuts

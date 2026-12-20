@@ -30,7 +30,7 @@ const PAPER_CHROME = `
       max-width: 210mm;
       min-height: 297mm;
       margin: 0 auto;
-      padding: clamp(18px, 6vw, 22mm) clamp(16px, 5vw, 20mm);
+      padding: min(var(--margin-y, 22mm), 12vw) min(var(--margin-x, 20mm), 20vw);
       border-radius: 3px;
       box-shadow: 0 1px 2px rgba(0,0,0,.18), 0 18px 44px -14px rgba(0,0,0,.45);
     }
@@ -105,11 +105,15 @@ export function printPdf(iframe, { css, markdown }) {
 
 const PX_PER_MM = 96 / 25.4;
 const PAGE = { w: 794, h: 1123 }; // A4 in CSS px at 96 dpi
-const MARGIN = { top: 22 * PX_PER_MM, right: 20 * PX_PER_MM, bottom: 24 * PX_PER_MM, left: 20 * PX_PER_MM };
 const PT_PER_PX = 72 / 96;
 
-// Applied after the user's stylesheet: fixes the page geometry, leaves typography alone.
-const RASTER_CHROME = `
+function parseMarginMm(css, varName, fallback) {
+  const m = css.match(new RegExp(`${varName}\\s*:\\s*([\\d.]+)\\s*mm`, 'i'));
+  return m ? parseFloat(m[1]) : fallback;
+}
+
+function rasterChrome(margin) {
+  return `
   html, body { margin: 0 !important; padding: 0 !important; background: #fff; }
   body { width: ${PAGE.w}px; }
   .doc {
@@ -118,19 +122,20 @@ const RASTER_CHROME = `
     max-width: none !important;
     min-height: 0 !important;
     margin: 0 !important;
-    padding: 0 ${MARGIN.right}px 0 ${MARGIN.left}px !important;
+    padding: 0 ${margin.right}px 0 ${margin.left}px !important;
     box-shadow: none !important;
     border-radius: 0 !important;
   }
   .pdf-header, .pdf-footer { display: none !important; }
 `;
+}
 
-function rasterHtml({ title, css, body }) {
+function rasterHtml({ title, css, body, margin }) {
   return `<!doctype html><html><head><meta charset="utf-8">
 <title>${title.replace(/</g, '&lt;')}</title>
 <style>html { background: #fff; }</style>
 <style>${css}</style>
-<style>${RASTER_CHROME}</style>
+<style>${rasterChrome(margin)}</style>
 </head><body><article id="doc" class="doc">${body}</article></body></html>`;
 }
 
@@ -253,14 +258,17 @@ function paginate(docEl, pageH) {
 
 /** Render to a PDF Blob that keeps the full stylesheet (used by the iOS home-screen app). */
 export async function generatePdfBlob({ title = 'Document', css = '', markdown = '' }) {
-  const iframe = await loadFrame(rasterHtml({ title, css, body: renderMarkdown(markdown) }));
+  const marginY = parseMarginMm(css, '--margin-y', 22) * PX_PER_MM;
+  const marginX = parseMarginMm(css, '--margin-x', 20) * PX_PER_MM;
+  const margin = { top: marginY, right: marginX, bottom: marginY, left: marginX };
+  const iframe = await loadFrame(rasterHtml({ title, css, body: renderMarkdown(markdown), margin }));
   try {
     const fdoc = iframe.contentDocument;
     await (fdoc.fonts?.ready ?? Promise.resolve());
     await Promise.all([...fdoc.images].map((img) => img.decode?.().catch(() => {})));
 
     const docEl = fdoc.getElementById('doc');
-    const contentH = PAGE.h - MARGIN.top - MARGIN.bottom;
+    const contentH = PAGE.h - margin.top - margin.bottom;
     const pages = paginate(docEl, contentH);
 
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4', compress: true });
@@ -284,7 +292,7 @@ export async function generatePdfBlob({ title = 'Document', css = '', markdown =
         logging: false,
       });
       if (i > 0) pdf.addPage();
-      pdf.addImage(canvas, 'JPEG', 0, MARGIN.top * PT_PER_PX, PAGE.w * PT_PER_PX, height * PT_PER_PX, undefined, 'FAST');
+      pdf.addImage(canvas, 'JPEG', 0, margin.top * PT_PER_PX, PAGE.w * PT_PER_PX, height * PT_PER_PX, undefined, 'FAST');
       canvas.width = canvas.height = 0; // free memory right away (iOS is strict)
     }
 

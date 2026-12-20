@@ -1,12 +1,14 @@
 /* ================================================================
-   Typewriter — default PDF style
+   typewriter — default PDF style
    Everything here is applied to the preview AND the exported PDF.
    The rendered Markdown lives inside  <article class="doc">…</article>
    ================================================================ */
 
 @page {
-  size: A4;              /* or: Letter, A5, 210mm 297mm, landscape … */
-  margin: 0;             /* margin: 0 suppresses browser default header (title/date) and footer (URL/pages) */
+  size: A4;
+  /* or: Letter, A5, 210mm 297mm, landscape … */
+  margin: 0;
+  /* margin: 0 suppresses browser default header (title/date) and footer (URL/pages) */
 }
 
 :root {
@@ -15,12 +17,31 @@
   --accent: #6c4cf5;
   --rule: #e4e4ea;
   --code-bg: #f5f5f8;
+
+  --body-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --body-size: 11pt;
+  --body-leading: 1.6;
+
+  --heading-font: "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --heading-size: 23pt;
+  --heading-leading: 1.25;
+
+  --quote-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --quote-size: 11pt;
+  --quote-leading: 1.6;
+
+  --code-font: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  --code-size: 9.5pt;
+  --code-leading: 1.5;
+
+  --margin-y: 22mm;
+  --margin-x: 20mm;
 }
 
 .doc {
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  font-size: 11pt;
-  line-height: 1.6;
+  font-family: var(--body-font);
+  font-size: var(--body-size);
+  line-height: var(--body-leading);
   color: var(--ink);
   hyphens: auto;
   text-rendering: optimizeLegibility;
@@ -28,38 +49,99 @@
 }
 
 /* ---------- Headings ---------- */
-.doc h1, .doc h2, .doc h3, .doc h4, .doc h5, .doc h6 {
-  font-family: "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  line-height: 1.25;
+.doc h1,
+.doc h2,
+.doc h3,
+.doc h4,
+.doc h5,
+.doc h6 {
+  font-family: var(--heading-font);
+  line-height: var(--heading-leading);
   margin: 1.6em 0 0.5em;
   break-after: avoid;
   color: #111;
 }
+
 .doc h1 {
-  font-size: 2.1em;
+  font-size: var(--heading-size);
   font-weight: 700;
   letter-spacing: -0.02em;
   margin-top: 0;
   padding-bottom: 0.3em;
   border-bottom: 2px solid var(--accent);
 }
-.doc h2 { font-size: 1.45em; font-weight: 600; }
-.doc h3 { font-size: 1.15em; font-weight: 600; }
-.doc h4, .doc h5, .doc h6 { font-size: 1em; font-weight: 600; color: var(--muted); }
+
+.doc h2 {
+  font-size: calc(var(--heading-size) * 0.7);
+  font-weight: 600;
+}
+
+.doc h3 {
+  font-size: calc(var(--heading-size) * 0.56);
+  font-weight: 600;
+}
+
+.doc h4,
+.doc h5,
+.doc h6 {
+  font-size: calc(var(--heading-size) * 0.48);
+  font-weight: 600;
+  color: var(--muted);
+}
 
 /* ---------- Text ---------- */
-.doc p { margin: 0 0 0.9em; orphans: 3; widows: 3; }
-.doc a { color: var(--accent); text-decoration: none; border-bottom: 1px solid currentColor; }
-.doc strong { font-weight: 700; }
-.doc del { color: var(--muted); }
-.doc hr { border: 0; border-top: 1px solid var(--rule); margin: 2em 0; }
+.doc p {
+  margin: 0 0 0.9em;
+  orphans: 3;
+  widows: 3;
+}
+
+.doc a {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+}
+
+.doc strong {
+  font-weight: 700;
+}
+
+.doc del {
+  color: var(--muted);
+}
+
+.doc hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 2em 0;
+}
 
 /* ---------- Lists ---------- */
-.doc ul, .doc ol { margin: 0 0 0.9em; padding-left: 1.5em; }
-.doc li { margin: 0.2em 0; }
-.doc li > ul, .doc li > ol { margin-bottom: 0; }
-.doc li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.3em; }
-.doc input[type="checkbox"] { margin: 0 0.45em 0 0; accent-color: var(--accent); vertical-align: -0.1em; }
+.doc ul,
+.doc ol {
+  margin: 0 0 0.9em;
+  padding-left: 1.5em;
+}
+
+.doc li {
+  margin: 0.2em 0;
+}
+
+.doc li>ul,
+.doc li>ol {
+  margin-bottom: 0;
+}
+
+.doc li:has(> input[type="checkbox"]) {
+  list-style: none;
+  margin-left: -1.3em;
+}
+
+.doc input[type="checkbox"] {
+  margin: 0 0.45em 0 0;
+  accent-color: var(--accent);
+  vertical-align: -0.1em;
+}
 
 /* ---------- Quotes ---------- */
 .doc blockquote {
@@ -67,26 +149,32 @@
   padding: 0.2em 1.1em;
   border-left: 3px solid var(--accent);
   color: #44464f;
+  font-family: var(--quote-font);
+  font-size: var(--quote-size);
+  line-height: var(--quote-leading);
   font-style: italic;
   break-inside: avoid;
 }
 
 /* ---------- Code ---------- */
-.doc code, .doc pre {
-  font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-  font-size: 0.86em;
+.doc code,
+.doc pre {
+  font-family: var(--code-font);
+  font-size: var(--code-size);
 }
-.doc :not(pre) > code {
+
+.doc :not(pre)>code {
   background: var(--code-bg);
   padding: 0.12em 0.35em;
   border-radius: 4px;
 }
+
 .doc pre {
   background: var(--code-bg);
   border: 1px solid var(--rule);
   border-radius: 6px;
   padding: 0.9em 1.1em;
-  line-height: 1.5;
+  line-height: var(--code-leading);
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-word;
@@ -101,21 +189,36 @@
   font-size: 0.92em;
   break-inside: avoid;
 }
-.doc th, .doc td { padding: 0.45em 0.7em; border-bottom: 1px solid var(--rule); text-align: left; }
+
+.doc th,
+.doc td {
+  padding: 0.45em 0.7em;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+
 .doc th {
-  font-family: "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-family: var(--heading-font);
   font-weight: 600;
   border-bottom: 2px solid var(--ink);
 }
-.doc tbody tr:nth-child(even) { background: #fafafc; }
+
+.doc tbody tr:nth-child(even) {
+  background: #fafafc;
+}
 
 /* ---------- Images ---------- */
-.doc img { max-width: 100%; height: auto; break-inside: avoid; }
+.doc img {
+  max-width: 100%;
+  height: auto;
+  break-inside: avoid;
+}
 
 /* ---------- Print-only tweaks ---------- */
 @media print {
   body {
-    padding: 22mm 20mm 24mm; /* Page margins for the printed PDF */
+    padding: var(--margin-y) var(--margin-x);
+    /* Page margins for the printed PDF */
   }
 
   .doc a[href^="http"]::after {
@@ -124,8 +227,11 @@
     color: var(--muted);
     border: 0;
   }
+
   /* Force a page break anywhere with:  <div class="page-break"></div> */
-  .doc .page-break { break-after: page; }
+  .doc .page-break {
+    break-after: page;
+  }
 }
 
 /* ---------- Header & Footer ----------
